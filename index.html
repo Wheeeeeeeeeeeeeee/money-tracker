@@ -116,6 +116,8 @@
   .tx .amt.saving{color:var(--blue)}
   .tx .del{color:var(--dim); font-size:18px; padding:4px 2px 4px 8px}
 
+  .goal-card.checked-off{opacity:.62}
+  .goal-card.checked-off .g-name{text-decoration:line-through}
   .goal-card{background:var(--card); border:1px solid var(--line); border-radius:18px; padding:16px; margin-bottom:12px}
   .goal-card .g-top{display:flex; align-items:center; gap:12px}
   .goal-card .g-emoji{font-size:26px}
@@ -385,6 +387,7 @@
     <div id="savingStreak" class="total-note" style="margin-bottom:14px"></div>
     <div id="goalFilter"></div>
     <div style="margin:0 0 12px"><label for="goalGroupBy" class="total-note" style="display:block;margin-bottom:5px">Group goals by</label><select id="goalGroupBy" style="width:100%;min-height:44px"><option value="none">No grouping</option><option value="category">Category</option><option value="importance">Importance</option><option value="status">Availability</option><option value="due">Due month</option></select></div>
+    <div style="margin:0 0 12px"><label for="goalShow" class="total-note" style="display:block;margin-bottom:5px">Show</label><select id="goalShow" style="width:100%;min-height:44px"><option value="all">All goals</option><option value="open">Not checked off</option><option value="checked">Checked off only</option></select></div>
     <div id="goalsList"></div>
   </div>
 
@@ -436,7 +439,10 @@ const sb = supabase.createClient(window.__SUPABASE_URL__, window.__SUPABASE_KEY_
 let state = { accounts: [], goals: [], items: [], txs: [], filter: 'all', subscriptions: [], user: null };
 let goalCatFilter = [];
 const GOAL_CATEGORY_PRESETS = ['Tech', 'Amazon', 'Apple', 'Figures', 'Family'];
-const goalCats = g => (g.categories || []);
+const CHECK_MARK='~checked-off';
+const goalCats = g => (g.categories || []).filter(c=>c!==CHECK_MARK);
+const goalChecked = g => (g.categories || []).includes(CHECK_MARK);
+const goalShowMode = () => { try{return localStorage.getItem('moneyGoalShow:'+(state.user&&state.user.id))||'all';}catch(_){return 'all';} };
 
 const money = n => (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 const CURRENCIES = { USD: { sym: '$', name: 'US Dollar' }, EUR: { sym: '\u20ac', name: 'Euro' }, GBP: { sym: '\u00a3', name: 'British Pound' } };
@@ -769,8 +775,9 @@ function renderGoals() {
       fEl.appendChild(clear);
     }
   }
-  const shown = goalCatFilter.length ? orderedGoals().filter(g => goalCats(g).some(c => goalCatFilter.includes(c))) : orderedGoals();
-  if (state.goals.length && !shown.length) el.innerHTML = '<div class="empty">No goals in ' + goalCatFilter.map(esc).join(', ') + ' yet. Edit a goal to add it, or pick another category.</div>';
+  const showMode=goalShowMode();const showSel=$('goalShow');if(showSel)showSel.value=showMode;
+  const shown = (goalCatFilter.length ? orderedGoals().filter(g => goalCats(g).some(c => goalCatFilter.includes(c))) : orderedGoals()).filter(g=>showMode==='all'||(showMode==='checked')===goalChecked(g));
+  if (state.goals.length && !shown.length && showMode!=='all') el.innerHTML = '<div class="empty">'+(showMode==='checked'?'Nothing is checked off yet.':'Every goal is checked off.')+' Change the Show menu to see the rest.</div>'; else if (state.goals.length && !shown.length) el.innerHTML = '<div class="empty">No goals in ' + goalCatFilter.map(esc).join(', ') + ' yet. Edit a goal to add it, or pick another category.</div>';
   const gby=goalGroupMode();const gsel=$('goalGroupBy');if(gsel)gsel.value=gby;
   const gKey=g=>gby==='category'?(goalCats(g)[0]||'No category'):gby==='importance'?(g.importance==null?'Not rated':'Importance '+Number(g.importance)):gby==='status'?((g.status&&STATUS_LABELS[g.status])||'No status'):gby==='due'?(g.due_date?new Date(g.due_date+'T12:00:00').toLocaleDateString(undefined,{month:'long',year:'numeric'}):'No due date'):'';
   const gSort=k=>gby==='importance'?(k==='Not rated'?-1:Number(k.split(' ')[1])):0;
@@ -795,7 +802,8 @@ function renderGoals() {
       dueHtml = `<div class="g-due${late ? ' late' : ''}">Due ${fmtDate(g.due_date)}${late ? ' - past due' : days === 0 ? ' - today' : ` · ${days} day${days === 1 ? '' : 's'} left`}</div>`;
     }
     const d = document.createElement('div');
-    d.className = 'goal-card' + (done ? ' done' : '');
+    const chk=goalChecked(g);
+    d.className = 'goal-card' + (done ? ' done' : '') + (chk ? ' checked-off' : '');
     d.dataset.gid = g.id;
     const hist = state.txs.filter(t => t.goal_id === g.id && t.kind === 'saving').slice(0, 5);
     const gItems = goalItems(g.id);
@@ -809,6 +817,7 @@ function renderGoals() {
     const extrasHtml = costPlanHtml(g.target,g.shipping,g.fees,goalItems(g.id).some(i=>i.price==null));
     d.innerHTML = `
       <div class="g-top">
+        <button class="g-check" role="checkbox" aria-checked="${chk}" aria-label="${chk?'Uncheck':'Check off'} ${esc(g.name)}" style="min-width:44px;min-height:44px;border-radius:50%;border:2px solid var(--accent);background:${chk?'var(--accent)':'transparent'};color:${chk?'#000':'transparent'};font-size:20px;font-weight:800;flex:none">✓</button>
         <div class="g-emoji">${g.emoji || '🎯'}</div>
         <div class="g-mid">
           <div class="g-name"></div>
@@ -843,6 +852,7 @@ function renderGoals() {
       </div>`;
     d.querySelector('.g-name').textContent = g.name;
     d.querySelector('.goal-importance').onclick=()=>openGoalImportance(g);
+    d.querySelector('.g-check').onclick=async ev=>{ev.stopPropagation();const b=ev.currentTarget;b.disabled=true;try{const base=(g.categories||[]).filter(c=>c!==CHECK_MARK);const {error}=await sb.from('money_goals').update({categories:chk?base:[...base,CHECK_MARK]}).eq('id',g.id);if(error)throw error;toast(chk?'Unchecked':'Checked off. Goal kept.');await loadAll();}catch(e){toast(e.message||'Could not save.');b.disabled=false;}};
     const addMoney = () => openEntrySheet('saving', g.id);
     const editGoal = () => openGoalSheet(g);
     const deleteGoal = async () => {
@@ -1464,7 +1474,7 @@ function openGoalSheet(g = null) {
     if ((shipping !== null && (!isFinite(shipping) || shipping < 0)) || (fees !== null && (!isFinite(fees) || fees < 0))) { bg.querySelector('#gErr').textContent = 'Shipping and fees must be 0 or more, or leave them empty'; return; }
     const em = firstEmoji(bg.querySelector('#gCustom').value) || emoji;
     let error, newGoal = null;
-    const categories = [...selCats];
+    const categories = [...selCats, ...((g&&goalChecked(g))?[CHECK_MARK]:[])];
     const importance=bg.querySelector('#gImportance').value?Number(bg.querySelector('#gImportance').value):null;
     if(importance!==null&&(!Number.isInteger(importance)||importance<1||importance>10)){bg.querySelector('#gErr').textContent='Importance must be 1-10, or not set.';return;}
     if (g) ({ error } = await sb.from('money_goals').update({ name, emoji: em, target, due_date, link, note, buy_from, status, shipping, fees, categories, importance }).eq('id', g.id));
@@ -1523,6 +1533,7 @@ for(const id of ['watchCategory','watchCurrency'])$(id).onchange=()=>{try{localS
 function goalOrderIds(){try{const ids=JSON.parse(localStorage.getItem('moneyGoalOrder:'+state.user?.id)||'[]');return Array.isArray(ids)?ids:[];}catch(_){return [];}}
 function goalGroupMode(){try{const v=localStorage.getItem('moneyGoalGroup:'+state.user?.id)||'none';return['none','category','importance','status','due'].includes(v)?v:'none';}catch(_){return 'none';}}
 function goalGroupCollapsed(){try{const v=JSON.parse(localStorage.getItem('moneyGoalGroupsCollapsed:'+state.user?.id)||'[]');return Array.isArray(v)?v:[];}catch(_){return [];}}
+document.addEventListener('change',e=>{if(e.target&&e.target.id==='goalShow'){try{localStorage.setItem('moneyGoalShow:'+state.user.id,e.target.value);}catch(_){toast('Could not save this view in this browser.');}renderGoals();}});
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='goalGroupBy'){try{localStorage.setItem('moneyGoalGroup:'+state.user.id,e.target.value);}catch(_){toast('Could not save grouping in this browser.');}renderGoals();}});
 function orderedGoals(){const ids=goalOrderIds();return [...state.goals].sort((a,b)=>{const x=ids.indexOf(a.id),y=ids.indexOf(b.id);return(x<0?9999:x)-(y<0?9999:y);});}
 function saveGoalOrder(ids){try{localStorage.setItem('moneyGoalOrder:'+state.user.id,JSON.stringify(ids));renderGoals();renderGoalOrder();}catch(_){toast('Could not save order in this browser.');}}
