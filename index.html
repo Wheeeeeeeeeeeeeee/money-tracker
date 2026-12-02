@@ -391,6 +391,12 @@
     <div id="goalsList"></div>
   </div>
 
+  <div id="tab-xmas" class="hidden">
+    <div class="section-head"><h2>🎄 Christmas</h2><button id="addXmasBtn">+ New</button></div>
+    <div class="total-note">Christmas items live here instead of the Goals tab. Family and My list are the sections; tap + Add in a section to add something.</div>
+    <div id="xmasList"></div>
+  </div>
+
   <div id="tab-income" class="hidden">
     <div class="total-card">
       <div class="label">Total earned</div>
@@ -425,6 +431,7 @@
   <button data-tab="total"><span class="ic">💰</span>Total</button>
   <button type="button" id="navAdd" class="nav-add" aria-label="Add entry"><span class="ic">+</span>Add</button>
   <button data-tab="goals"><span class="ic">🎯</span>Goals</button>
+  <button data-tab="xmas"><span class="ic">🎄</span>Xmas</button>
   <button data-tab="income"><span class="ic">💵</span>Income</button>
   <button data-tab="activity"><span class="ic">🧾</span>Activity</button>
 </nav>
@@ -438,7 +445,7 @@ const sb = supabase.createClient(window.__SUPABASE_URL__, window.__SUPABASE_KEY_
 
 let state = { accounts: [], goals: [], items: [], txs: [], filter: 'all', subscriptions: [], user: null };
 let goalCatFilter = [];
-const GOAL_CATEGORY_PRESETS = ['Tech', 'Amazon', 'Apple', 'Figures', 'Family'];
+const GOAL_CATEGORY_PRESETS = ['Tech', 'Amazon', 'Apple', 'Figures', 'Family', 'Christmas', 'My list'];
 const CHECK_MARK='~checked-off';
 const goalCats = g => (g.categories || []).filter(c=>c!==CHECK_MARK);
 const goalChecked = g => (g.categories || []).includes(CHECK_MARK);
@@ -568,7 +575,7 @@ const acctMin = a => (a && a.minimum_balance != null) ? Number(a.minimum_balance
 const acctUsable = a => acctBalance(a.id) - (acctMin(a) || 0);
 
 /* ---------- render ---------- */
-function renderAll() { renderWeeklySummary(); renderSubscriptions(); renderHome(); renderTotal(); renderGoals(); renderIncome(); renderActivity(); renderFx(); renderTemplates(); renderBalanceHistory(); renderGoalOrder(); renderWatchlist(); renderAccountArrange(); }
+function renderAll() { renderWeeklySummary(); renderSubscriptions(); renderHome(); renderTotal(); renderGoals(); renderChristmas(); renderIncome(); renderActivity(); renderFx(); renderTemplates(); renderBalanceHistory(); renderGoalOrder(); renderWatchlist(); renderAccountArrange(); }
 let summaryWeekOffset = 0;
 function renderWeeklySummary() {
   const start=new Date(savingsWeek(today())+'T00:00:00Z');start.setUTCDate(start.getUTCDate()+summaryWeekOffset*7);
@@ -740,6 +747,109 @@ function renderTotal() {
 function savingsWeek(date) {
   const d=new Date(date+'T00:00:00Z');const day=(d.getUTCDay()+6)%7;d.setUTCDate(d.getUTCDate()-day);return d.toISOString().slice(0,10);
 }
+function buildGoalCard(g, el, usdTotal) {
+  const saved = goalSaved(g.id), target = Number(g.target);
+  const hasTarget = target > 0;
+  const pct = hasTarget ? Math.min(100, saved / target * 100) : 0;
+  const done = hasTarget && saved >= target;
+  const affPct = hasTarget ? Math.min(100, usdTotal / target * 100) : 0;
+  const canAfford = hasTarget && usdTotal >= target;
+  let dueHtml = '';
+  if (g.due_date) {
+    const dd = new Date(g.due_date + 'T12:00:00');
+    const days = Math.ceil((dd - Date.now()) / 86400000);
+    const late = days < 0;
+    dueHtml = `<div class="g-due${late ? ' late' : ''}">Due ${fmtDate(g.due_date)}${late ? ' - past due' : days === 0 ? ' - today' : ` · ${days} day${days === 1 ? '' : 's'} left`}</div>`;
+  }
+  const d = document.createElement('div');
+  const chk=goalChecked(g);
+  d.className = 'goal-card' + (done ? ' done' : '') + (chk ? ' checked-off' : '');
+  d.dataset.gid = g.id;
+  const hist = state.txs.filter(t => t.goal_id === g.id && t.kind === 'saving').slice(0, 5);
+  const gItems = goalItems(g.id);
+  const itemsTotal = gItems.reduce((s, i) => s + Number(i.price), 0);
+  const anyPriced = gItems.some(i => i.price != null);
+  const itemsHtml = gItems.length ? '<div class="g-hist"><div class="g-h-t">' + gItems.length + ' item' + (gItems.length === 1 ? '' : 's') + (anyPriced ? ' - all together ' + money(itemsTotal) : '') + '</div>' + gItems.map(i => `<div class="g-h-row" style="align-items:center"><span style="min-width:0">${esc(i.name)}</span><span class="a" style="display:flex;align-items:center">${i.price != null ? money(Number(i.price)) : ''}${i.link ? `<a class="g-item-link" href="${esc(i.link)}" target="_blank" rel="noopener">View ↗</a>` : ''}</span></div>`).join('') + '</div>' : '';
+  const statusHtml = g.status && STATUS_LABELS[g.status] ? `<div class="g-status ${g.status}">${STATUS_LABELS[g.status]}</div>` : '';
+  const storeHost = h => { try { return new URL(h).hostname.replace(/^www\./, ''); } catch (e) { return h; } };
+  const buyLabel = g.buy_from || (g.link ? storeHost(g.link) : null);
+  const buyHtml = (g.link || g.buy_from) ? `<div class="g-buy"><div class="g-buy-t">Where to buy</div>${g.link ? `<a class="g-buy-btn" href="${esc(g.link)}" target="_blank" rel="noopener">${esc(buyLabel)} <span style="opacity:.7">↗</span></a>` : `<div class="g-buy-store">${esc(buyLabel)}</div>`}</div>` : '';
+  const extrasHtml = costPlanHtml(g.target,g.shipping,g.fees,goalItems(g.id).some(i=>i.price==null));
+  d.innerHTML = `
+    <div class="g-top">
+      <button class="g-check" role="checkbox" aria-checked="${chk}" aria-label="${chk?'Uncheck':'Check off'} ${esc(g.name)}" style="min-width:44px;min-height:44px;border-radius:50%;border:2px solid var(--accent);background:${chk?'var(--accent)':'transparent'};color:${chk?'#000':'transparent'};font-size:20px;font-weight:800;flex:none">✓</button>
+      <div class="g-emoji">${g.emoji || '🎯'}</div>
+      <div class="g-mid">
+        <div class="g-name"></div>
+        <div class="g-nums">${hasTarget ? money(saved) + ' of ' + money(target) : money(saved) + ' saved · no target set'}</div>
+        ${gItems.length ? `<div class="g-items-total">${gItems.length} items${anyPriced ? ' · ' + money(itemsTotal) + ' all together' : ''}</div>` : ''}
+      </div>
+      ${done ? '<div style="font-size:22px">🎉</div>' : '<button class="g-add">Add savings</button>'}
+    </div>
+    ${hasTarget ? `<div class="bar-label"><span>Saved in this goal</span><b>${pct.toFixed(0)}%</b></div><div class="bar"><i style="width:${pct}%"></i></div>` : ''}
+    <div class="g-foot"><span>${!hasTarget ? 'No target yet' : done ? 'Funded!' : canAfford ? '✓ Can afford now' : pct.toFixed(0) + '% there'}<span class="g-caret">▾</span></span><span><button class="g-edit">Edit</button><button class="g-del">Delete</button></span></div>
+    <div class="g-detail">
+      ${hasTarget ? `<div class="bar-label" style="margin-top:0"><span>Can afford now (all your money)</span><b>${affPct.toFixed(0)}%</b></div><div class="bar afford"><i style="width:${affPct}%"></i></div><div class="g-aff${canAfford ? ' yes' : ''}">${canAfford ? '✓ You can afford this now' : 'Your total covers ' + affPct.toFixed(0) + '% of the price'}</div>` : ''}
+      ${hasTarget && [25,50,75,100].some(n=>pct>=n)?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0">${[25,50,75,100].filter(n=>pct>=n).map(n=>`<span class="cat-chip">${n===100?'🏆':'⭐'} ${n}% saved</span>`).join('')}</div>`:''}
+      <div style="margin:8px 0">${statusHtml}${dueHtml}</div>
+      <button class="goal-importance mini-btn" style="min-height:44px;margin-bottom:6px" aria-label="Set importance for ${esc(g.name)}">Importance: ${g.importance==null?'not set':Number(g.importance)+'/10'} · Set</button>
+      ${goalCats(g).length ? `<div class="cat-row" style="margin:0 0 12px">${goalCats(g).map(c => `<span class="cat-chip">${esc(c)}</span>`).join('')}</div>` : ''}
+      <div class="g-stats">
+        <div class="g-stat"><div class="v">${money(saved)}</div><div class="k">Saved</div></div>
+        <div class="g-stat"><div class="v">${hasTarget ? money(Math.max(0, target - saved)) : '–'}</div><div class="k">Left to go</div></div>
+        <div class="g-stat"><div class="v">${hasTarget ? pct.toFixed(0) + '%' : '–'}</div><div class="k">${done ? 'Funded 🎉' : 'There'}</div></div>
+      </div>
+      ${buyHtml}
+      ${extrasHtml}
+      ${itemsHtml}
+      ${g.note ? `<div class="g-note">${linkify(g.note)}</div>` : ''}
+      <div class="g-actions">
+        <button class="ga-add">Add savings</button>
+        <button class="ga-edit">Edit goal</button>
+        <button class="ga-del">Delete</button>
+      </div>
+      ${hist.length ? '<div class="g-hist"><div class="g-h-t">Recent deposits</div>' + hist.map(t => `<div class="g-h-row"><span class="d">${fmtDate(t.occurred_on)}</span><span>${esc(t.note || 'Deposit')}</span><span class="a">+${money(Number(t.amount))}</span></div>`).join('') + '</div>' : '<div class="g-hist"><div class="g-h-t">No deposits yet - tap Add savings to start this goal.</div></div>'}
+    </div>`;
+  d.querySelector('.g-name').textContent = g.name;
+  d.querySelector('.goal-importance').onclick=()=>openGoalImportance(g);
+  d.querySelector('.g-check').onclick=async ev=>{ev.stopPropagation();const b=ev.currentTarget;b.disabled=true;try{const base=(g.categories||[]).filter(c=>c!==CHECK_MARK);const {error}=await sb.from('money_goals').update({categories:chk?base:[...base,CHECK_MARK]}).eq('id',g.id);if(error)throw error;toast(chk?'Unchecked':'Checked off. Goal kept.');await loadAll();}catch(e){toast(e.message||'Could not save.');b.disabled=false;}};
+  const addMoney = () => openEntrySheet('saving', g.id);
+  const editGoal = () => openGoalSheet(g);
+  const deleteGoal = async () => {
+    if (!confirm('Delete this goal? Money saved toward it goes back to your accounts.')) return;
+    queueDelete('goal:'+g.id, 'Goal: '+g.name, async()=>sb.from('money_goals').delete().eq('id',g.id));
+  };
+  const add = d.querySelector('.g-add');
+  if (add) add.onclick = addMoney;
+  d.querySelector('.g-edit').onclick = editGoal;
+  d.querySelector('.g-del').onclick = deleteGoal;
+  d.querySelector('.ga-add').onclick = addMoney;
+  d.querySelector('.ga-edit').onclick = editGoal;
+  d.querySelector('.ga-del').onclick = deleteGoal;
+  d.onclick = e => { if (e.target.closest('button, a')) return; if (editMode()) openGoalSheet(g); else d.classList.toggle('open'); };
+  el.appendChild(d);
+}
+const isXmas=g=>goalCats(g).includes('Christmas');
+function renderChristmas(){
+  const el=$('xmasList'); if(!el) return;
+  el.innerHTML='';
+  const usdAvail=state.accounts.filter(a=>acctCur(a)==='USD').reduce((x,a)=>x+acctUsable(a),0);
+  const usdTotal=usdAvail+state.goals.reduce((x,gg)=>x+goalSaved(gg.id),0);
+  const all=orderedGoals().filter(isXmas);
+  const SECTIONS=['Family','My list'];
+  const other=all.filter(g=>!SECTIONS.some(sec=>goalCats(g).includes(sec)));
+  const groups=SECTIONS.map(sec=>({name:sec,list:all.filter(g=>goalCats(g).includes(sec))}));
+  if(other.length) groups.push({name:'Other',list:other,none:true});
+  for(const grp of groups){
+    const head=document.createElement('div'); head.className='section-head'; head.style.marginTop='18px';
+    head.innerHTML='<h2></h2><button type="button">+ Add</button>';
+    head.querySelector('h2').textContent=(grp.name==='Family'?'👨\u200d👩\u200d👧 ':grp.name==='My list'?'📝 ':'')+grp.name;
+    head.querySelector('button').onclick=()=>openGoalSheet(null,['Christmas',...(grp.none?[]:[grp.name])]);
+    el.appendChild(head);
+    if(!grp.list.length){const e=document.createElement('div');e.className='empty';e.textContent='Nothing here yet.';el.appendChild(e);}
+    for(const g of grp.list) buildGoalCard(g,el,usdTotal);
+  }
+}
 function renderGoals() {
   const currentWeek=savingsWeek(today()), weekMs=7*86400000;
   const weeks=new Set(state.txs.filter(t=>t.kind==='saving'&&Number(t.amount)>0&&t.occurred_on<=today()).map(t=>savingsWeek(t.occurred_on)));
@@ -752,7 +862,7 @@ function renderGoals() {
   el.innerHTML = state.goals.length ? '' : '<div class="empty">No goals yet. Make one for something you\'re saving toward - like a new phone or a projector.</div>';
   const usdAvail = state.accounts.filter(a => acctCur(a) === 'USD').reduce((x, a) => x + acctUsable(a), 0);
   const usdTotal = usdAvail + state.goals.reduce((x, gg) => x + goalSaved(gg.id), 0);
-  const allCats = [...new Set(state.goals.flatMap(g => goalCats(g)))].sort((a, b) => a.localeCompare(b));
+  const allCats = [...new Set(state.goals.filter(g=>!isXmas(g)).flatMap(g => goalCats(g)))].sort((a, b) => a.localeCompare(b));
   goalCatFilter = goalCatFilter.filter(c => allCats.includes(c));
   const fEl = $('goalFilter');
   fEl.innerHTML = '';
@@ -776,7 +886,7 @@ function renderGoals() {
     }
   }
   const showMode=goalShowMode();const showSel=$('goalShow');if(showSel)showSel.value=showMode;
-  const shown = (goalCatFilter.length ? orderedGoals().filter(g => goalCats(g).some(c => goalCatFilter.includes(c))) : orderedGoals()).filter(g=>showMode==='all'||(showMode==='checked')===goalChecked(g));
+  const shown = (goalCatFilter.length ? orderedGoals().filter(g => goalCats(g).some(c => goalCatFilter.includes(c))) : orderedGoals()).filter(g=>!isXmas(g)).filter(g=>showMode==='all'||(showMode==='checked')===goalChecked(g));
   if (state.goals.length && !shown.length && showMode!=='all') el.innerHTML = '<div class="empty">'+(showMode==='checked'?'Nothing is checked off yet.':'Every goal is checked off.')+' Change the Show menu to see the rest.</div>'; else if (state.goals.length && !shown.length) el.innerHTML = '<div class="empty">No goals in ' + goalCatFilter.map(esc).join(', ') + ' yet. Edit a goal to add it, or pick another category.</div>';
   const gby=goalGroupMode();const gsel=$('goalGroupBy');if(gsel)gsel.value=gby;
   const gKey=g=>gby==='category'?(goalCats(g)[0]||'No category'):gby==='importance'?(g.importance==null?'Not rated':'Importance '+Number(g.importance)):gby==='status'?((g.status&&STATUS_LABELS[g.status])||'No status'):gby==='due'?(g.due_date?new Date(g.due_date+'T12:00:00').toLocaleDateString(undefined,{month:'long',year:'numeric'}):'No due date'):'';
@@ -788,86 +898,7 @@ function renderGoals() {
   for (const g of shownList) {
     if(gby!=='none'){const k=gKey(g);if(k!==lastKey){lastKey=k;const members=shownList.filter(x=>gKey(x)===k);const tt=members.reduce((x,m)=>x+(Number(m.target)>0?Number(m.target):0),0),sv=members.reduce((x,m)=>x+goalSaved(m.id),0);const h=document.createElement('button');h.type='button';h.className='goal-group-head';const isC=collapsed.includes(gby+'|'+k);h.setAttribute('aria-expanded',String(!isC));h.innerHTML=`<span>${isC?'▸':'▾'} ${esc(k)} <span class="total-note">(${members.length})</span></span><span class="total-note">${money(sv)} saved of ${money(tt)}</span>`;h.onclick=()=>{const c=goalGroupCollapsed(),id=gby+'|'+k;try{localStorage.setItem('moneyGoalGroupsCollapsed:'+state.user?.id,JSON.stringify(c.includes(id)?c.filter(x=>x!==id):[...c,id]));}catch(_){}renderGoals();};el.appendChild(h);}
       if(collapsed.includes(gby+'|'+k))continue;}
-    const saved = goalSaved(g.id), target = Number(g.target);
-    const hasTarget = target > 0;
-    const pct = hasTarget ? Math.min(100, saved / target * 100) : 0;
-    const done = hasTarget && saved >= target;
-    const affPct = hasTarget ? Math.min(100, usdTotal / target * 100) : 0;
-    const canAfford = hasTarget && usdTotal >= target;
-    let dueHtml = '';
-    if (g.due_date) {
-      const dd = new Date(g.due_date + 'T12:00:00');
-      const days = Math.ceil((dd - Date.now()) / 86400000);
-      const late = days < 0;
-      dueHtml = `<div class="g-due${late ? ' late' : ''}">Due ${fmtDate(g.due_date)}${late ? ' - past due' : days === 0 ? ' - today' : ` · ${days} day${days === 1 ? '' : 's'} left`}</div>`;
-    }
-    const d = document.createElement('div');
-    const chk=goalChecked(g);
-    d.className = 'goal-card' + (done ? ' done' : '') + (chk ? ' checked-off' : '');
-    d.dataset.gid = g.id;
-    const hist = state.txs.filter(t => t.goal_id === g.id && t.kind === 'saving').slice(0, 5);
-    const gItems = goalItems(g.id);
-    const itemsTotal = gItems.reduce((s, i) => s + Number(i.price), 0);
-    const anyPriced = gItems.some(i => i.price != null);
-    const itemsHtml = gItems.length ? '<div class="g-hist"><div class="g-h-t">' + gItems.length + ' item' + (gItems.length === 1 ? '' : 's') + (anyPriced ? ' - all together ' + money(itemsTotal) : '') + '</div>' + gItems.map(i => `<div class="g-h-row" style="align-items:center"><span style="min-width:0">${esc(i.name)}</span><span class="a" style="display:flex;align-items:center">${i.price != null ? money(Number(i.price)) : ''}${i.link ? `<a class="g-item-link" href="${esc(i.link)}" target="_blank" rel="noopener">View ↗</a>` : ''}</span></div>`).join('') + '</div>' : '';
-    const statusHtml = g.status && STATUS_LABELS[g.status] ? `<div class="g-status ${g.status}">${STATUS_LABELS[g.status]}</div>` : '';
-    const storeHost = h => { try { return new URL(h).hostname.replace(/^www\./, ''); } catch (e) { return h; } };
-    const buyLabel = g.buy_from || (g.link ? storeHost(g.link) : null);
-    const buyHtml = (g.link || g.buy_from) ? `<div class="g-buy"><div class="g-buy-t">Where to buy</div>${g.link ? `<a class="g-buy-btn" href="${esc(g.link)}" target="_blank" rel="noopener">${esc(buyLabel)} <span style="opacity:.7">↗</span></a>` : `<div class="g-buy-store">${esc(buyLabel)}</div>`}</div>` : '';
-    const extrasHtml = costPlanHtml(g.target,g.shipping,g.fees,goalItems(g.id).some(i=>i.price==null));
-    d.innerHTML = `
-      <div class="g-top">
-        <button class="g-check" role="checkbox" aria-checked="${chk}" aria-label="${chk?'Uncheck':'Check off'} ${esc(g.name)}" style="min-width:44px;min-height:44px;border-radius:50%;border:2px solid var(--accent);background:${chk?'var(--accent)':'transparent'};color:${chk?'#000':'transparent'};font-size:20px;font-weight:800;flex:none">✓</button>
-        <div class="g-emoji">${g.emoji || '🎯'}</div>
-        <div class="g-mid">
-          <div class="g-name"></div>
-          <div class="g-nums">${hasTarget ? money(saved) + ' of ' + money(target) : money(saved) + ' saved · no target set'}</div>
-          ${gItems.length ? `<div class="g-items-total">${gItems.length} items${anyPriced ? ' · ' + money(itemsTotal) + ' all together' : ''}</div>` : ''}
-        </div>
-        ${done ? '<div style="font-size:22px">🎉</div>' : '<button class="g-add">Add savings</button>'}
-      </div>
-      ${hasTarget ? `<div class="bar-label"><span>Saved in this goal</span><b>${pct.toFixed(0)}%</b></div><div class="bar"><i style="width:${pct}%"></i></div>` : ''}
-      <div class="g-foot"><span>${!hasTarget ? 'No target yet' : done ? 'Funded!' : canAfford ? '✓ Can afford now' : pct.toFixed(0) + '% there'}<span class="g-caret">▾</span></span><span><button class="g-edit">Edit</button><button class="g-del">Delete</button></span></div>
-      <div class="g-detail">
-        ${hasTarget ? `<div class="bar-label" style="margin-top:0"><span>Can afford now (all your money)</span><b>${affPct.toFixed(0)}%</b></div><div class="bar afford"><i style="width:${affPct}%"></i></div><div class="g-aff${canAfford ? ' yes' : ''}">${canAfford ? '✓ You can afford this now' : 'Your total covers ' + affPct.toFixed(0) + '% of the price'}</div>` : ''}
-        ${hasTarget && [25,50,75,100].some(n=>pct>=n)?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0">${[25,50,75,100].filter(n=>pct>=n).map(n=>`<span class="cat-chip">${n===100?'🏆':'⭐'} ${n}% saved</span>`).join('')}</div>`:''}
-        <div style="margin:8px 0">${statusHtml}${dueHtml}</div>
-        <button class="goal-importance mini-btn" style="min-height:44px;margin-bottom:6px" aria-label="Set importance for ${esc(g.name)}">Importance: ${g.importance==null?'not set':Number(g.importance)+'/10'} · Set</button>
-        ${goalCats(g).length ? `<div class="cat-row" style="margin:0 0 12px">${goalCats(g).map(c => `<span class="cat-chip">${esc(c)}</span>`).join('')}</div>` : ''}
-        <div class="g-stats">
-          <div class="g-stat"><div class="v">${money(saved)}</div><div class="k">Saved</div></div>
-          <div class="g-stat"><div class="v">${hasTarget ? money(Math.max(0, target - saved)) : '–'}</div><div class="k">Left to go</div></div>
-          <div class="g-stat"><div class="v">${hasTarget ? pct.toFixed(0) + '%' : '–'}</div><div class="k">${done ? 'Funded 🎉' : 'There'}</div></div>
-        </div>
-        ${buyHtml}
-        ${extrasHtml}
-        ${itemsHtml}
-        ${g.note ? `<div class="g-note">${linkify(g.note)}</div>` : ''}
-        <div class="g-actions">
-          <button class="ga-add">Add savings</button>
-          <button class="ga-edit">Edit goal</button>
-          <button class="ga-del">Delete</button>
-        </div>
-        ${hist.length ? '<div class="g-hist"><div class="g-h-t">Recent deposits</div>' + hist.map(t => `<div class="g-h-row"><span class="d">${fmtDate(t.occurred_on)}</span><span>${esc(t.note || 'Deposit')}</span><span class="a">+${money(Number(t.amount))}</span></div>`).join('') + '</div>' : '<div class="g-hist"><div class="g-h-t">No deposits yet - tap Add savings to start this goal.</div></div>'}
-      </div>`;
-    d.querySelector('.g-name').textContent = g.name;
-    d.querySelector('.goal-importance').onclick=()=>openGoalImportance(g);
-    d.querySelector('.g-check').onclick=async ev=>{ev.stopPropagation();const b=ev.currentTarget;b.disabled=true;try{const base=(g.categories||[]).filter(c=>c!==CHECK_MARK);const {error}=await sb.from('money_goals').update({categories:chk?base:[...base,CHECK_MARK]}).eq('id',g.id);if(error)throw error;toast(chk?'Unchecked':'Checked off. Goal kept.');await loadAll();}catch(e){toast(e.message||'Could not save.');b.disabled=false;}};
-    const addMoney = () => openEntrySheet('saving', g.id);
-    const editGoal = () => openGoalSheet(g);
-    const deleteGoal = async () => {
-      if (!confirm('Delete this goal? Money saved toward it goes back to your accounts.')) return;
-      queueDelete('goal:'+g.id, 'Goal: '+g.name, async()=>sb.from('money_goals').delete().eq('id',g.id));
-    };
-    const add = d.querySelector('.g-add');
-    if (add) add.onclick = addMoney;
-    d.querySelector('.g-edit').onclick = editGoal;
-    d.querySelector('.g-del').onclick = deleteGoal;
-    d.querySelector('.ga-add').onclick = addMoney;
-    d.querySelector('.ga-edit').onclick = editGoal;
-    d.querySelector('.ga-del').onclick = deleteGoal;
-    d.onclick = e => { if (e.target.closest('button, a')) return; if (editMode()) openGoalSheet(g); else d.classList.toggle('open'); };
-    el.appendChild(d);
+    buildGoalCard(g, el, usdTotal);
   }
 }
 function displayTxs() {
@@ -993,7 +1024,7 @@ function openTxEdit(t){
 /* ---------- tabs ---------- */
 document.querySelectorAll('nav.tabs button[data-tab]').forEach(b => b.onclick = () => {
   document.querySelectorAll('nav.tabs button[data-tab]').forEach(x => x.classList.toggle('active', x === b));
-  ['home', 'total', 'goals', 'income', 'activity'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== b.dataset.tab));
+  ['home', 'total', 'goals', 'xmas', 'income', 'activity'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== b.dataset.tab));
 });
 document.querySelectorAll('#filterChips button').forEach(b => b.onclick = () => {
   document.querySelectorAll('#filterChips button').forEach(x => x.classList.toggle('sel', x === b));
@@ -1342,7 +1373,7 @@ function openAccountSheet(a = null) {
     bg.remove(); queueDelete('account:'+a.id, 'Account: '+a.name, async()=>sb.from('money_accounts').delete().eq('id',a.id));
   };
 }
-function openGoalSheet(g = null) {
+function openGoalSheet(g = null, presetCats = []) {
   const emojis = ['🎯', '📱', '🎮', '🎧', '🖥️', '🚲', '👟', '📷', '🛹', '🎸', '✈️', '🏎️'];
   const isPreset = g && emojis.includes(g.emoji);
   const bg = openSheet(`
@@ -1417,7 +1448,7 @@ function openGoalSheet(g = null) {
   bg.querySelector('#gCustom').addEventListener('input', () => {
     if (bg.querySelector('#gCustom').value.trim()) bg.querySelectorAll('#gEmojis button').forEach(x => x.classList.remove('sel'));
   });
-  const selCats = new Set(g ? goalCats(g) : []);
+  const selCats = new Set(g ? goalCats(g) : presetCats);
   const normCat = v => v.trim().replace(/\s+/g, ' ');
   function renderCatChips() {
     const box = bg.querySelector('#gCats');
@@ -1708,6 +1739,7 @@ $('spendMonth').onchange = renderSpendingChart;
 $('spendCurrency').onchange = renderSpendingChart;
 $('txSearch').oninput=renderActivity;
 $('addGoalBtn').onclick = () => openGoalSheet();
+$('addXmasBtn').onclick = () => openGoalSheet(null, ['Christmas']);
 
 init();
 </script>
