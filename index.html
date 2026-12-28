@@ -306,28 +306,12 @@
   .split-det .field{margin-bottom:10px}
 .goal-group-head{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;min-height:44px;margin:14px 0 8px;padding:10px 14px;background:var(--card);color:var(--text,inherit);border:1px solid var(--line);border-radius:12px;font-weight:700;font-size:15px;text-align:left}
 
-  /* ---------- Christmas decor ---------- */
-  .lights{height:16px; margin:4px 0 10px; border-top:2px solid var(--line);
-    background-image:
-      radial-gradient(circle at 8px 11px,#f87171 3px,#f8717144 5px,transparent 6px),
-      radial-gradient(circle at 28px 11px,#fbbf24 3px,#fbbf2444 5px,transparent 6px),
-      radial-gradient(circle at 48px 11px,#4ade80 3px,#4ade8044 5px,transparent 6px),
-      radial-gradient(circle at 68px 11px,#60a5fa 3px,#60a5fa44 5px,transparent 6px);
-    background-size:80px 16px; background-repeat:repeat-x;
-    animation:lightsChase 2.8s linear infinite}
-  @keyframes lightsChase{to{background-position:80px 0,80px 0,80px 0,80px 0}}
-  .snow{position:fixed; inset:0; pointer-events:none; z-index:35; overflow:hidden}
-  .snow span{position:absolute; top:-24px; color:#fff; opacity:.75; text-shadow:0 0 6px #fff4; animation:snowfall linear infinite}
-  body.light .snow span{color:#8aa5bd; text-shadow:none; opacity:.85}
-  @keyframes snowfall{0%{transform:translateY(-5vh) translateX(0) rotate(0deg)}100%{transform:translateY(108vh) translateX(6vw) rotate(240deg)}}
-  @media (prefers-reduced-motion: reduce){.snow{display:none}.lights{animation:none}}
 </style>
 </head>
 <body>
-<div class="snow" aria-hidden="true"><span style="left:3%;font-size:14px;animation-duration:9s;animation-delay:0s">❄</span><span style="left:10%;font-size:10px;animation-duration:12s;animation-delay:-4s">❄</span><span style="left:17%;font-size:16px;animation-duration:10s;animation-delay:-7s">❄</span><span style="left:24%;font-size:11px;animation-duration:13s;animation-delay:-2s">❄</span><span style="left:31%;font-size:13px;animation-duration:9.5s;animation-delay:-5s">❄</span><span style="left:38%;font-size:10px;animation-duration:12.5s;animation-delay:-8s">❄</span><span style="left:45%;font-size:15px;animation-duration:10.5s;animation-delay:-3s">❄</span><span style="left:52%;font-size:11px;animation-duration:14s;animation-delay:-6s">❄</span><span style="left:59%;font-size:13px;animation-duration:9s;animation-delay:-1s">❄</span><span style="left:66%;font-size:10px;animation-duration:12s;animation-delay:-9s">❄</span><span style="left:73%;font-size:16px;animation-duration:11s;animation-delay:-4.5s">❄</span><span style="left:80%;font-size:11px;animation-duration:13.5s;animation-delay:-7.5s">❄</span><span style="left:87%;font-size:14px;animation-duration:10s;animation-delay:-2.5s">❄</span><span style="left:94%;font-size:12px;animation-duration:12.8s;animation-delay:-5.5s">❄</span><span style="left:7%;font-size:12px;animation-duration:11.2s;animation-delay:-6.5s">❄</span><span style="left:49%;font-size:12px;animation-duration:13.2s;animation-delay:-9.5s">❄</span><span style="left:69%;font-size:14px;animation-duration:9.8s;animation-delay:-3.5s">❄</span><span style="left:91%;font-size:10px;animation-duration:14.5s;animation-delay:-8.5s">❄</span></div>
 
 <div id="loginView" class="hidden">
-  <div class="logo">🎄</div>
+  <div class="logo">💰</div>
   <h1>Money</h1>
   <p class="sub">Your accounts, spending and savings goals in one place.</p>
   <input id="email" type="text" placeholder="Username or email" autocomplete="username">
@@ -338,7 +322,7 @@
 
 <div id="appView" class="hidden">
   <header class="top">
-    <div class="wordmark">🎄 money<span>.</span></div>
+    <div class="wordmark">money<span>.</span></div>
     <div class="top-actions">
       <button id="editBtn" title="Edit mode">Edit</button>
       <button id="themeBtn" title="Switch light / dark">☀️</button>
@@ -346,7 +330,6 @@
       <button id="signOutBtn">Sign out</button>
     </div>
   </header>
-  <div class="lights" aria-hidden="true"></div>
   <div id="tutorialBox" class="hidden">
     <b>How to use Money</b>
     <ul>
@@ -410,12 +393,6 @@
     <div id="goalsList"></div>
   </div>
 
-  <div id="tab-xmas" class="hidden">
-    <div class="section-head"><h2>🎄 Christmas</h2><button id="addXmasBtn">+ New</button></div>
-    <div class="total-note">Christmas items live here instead of the Goals tab. Family and My list are the sections; tap + Add in a section to add something.</div>
-    <div id="xmasList"></div>
-  </div>
-
   <div id="tab-income" class="hidden">
     <div class="total-card">
       <div class="label">Total earned</div>
@@ -450,7 +427,6 @@
   <button data-tab="total"><span class="ic">💰</span>Total</button>
   <button type="button" id="navAdd" class="nav-add" aria-label="Add entry"><span class="ic">+</span>Add</button>
   <button data-tab="goals"><span class="ic">🎯</span>Goals</button>
-  <button data-tab="xmas"><span class="ic">🎄</span>Xmas</button>
   <button data-tab="income"><span class="ic">💵</span>Income</button>
   <button data-tab="activity"><span class="ic">🧾</span>Activity</button>
 </nav>
@@ -464,9 +440,9 @@ const sb = supabase.createClient(window.__SUPABASE_URL__, window.__SUPABASE_KEY_
 
 let state = { accounts: [], goals: [], items: [], txs: [], filter: 'all', subscriptions: [], user: null };
 let goalCatFilter = [];
-const GOAL_CATEGORY_PRESETS = ['Tech', 'Amazon', 'Apple', 'Figures', 'Family', 'Christmas', 'My list'];
+const GOAL_CATEGORY_PRESETS = ['Tech', 'Amazon', 'Apple', 'Figures', 'Family', 'My list'];
 const CHECK_MARK='~checked-off';
-const goalCats = g => (g.categories || []).filter(c=>c!==CHECK_MARK);
+const goalCats = g => (g.categories || []).filter(c=>c!==CHECK_MARK&&c!=='Christmas');
 const goalChecked = g => (g.categories || []).includes(CHECK_MARK);
 const goalShowMode = () => { try{return localStorage.getItem('moneyGoalShow:'+(state.user&&state.user.id))||'all';}catch(_){return 'all';} };
 
@@ -594,7 +570,7 @@ const acctMin = a => (a && a.minimum_balance != null) ? Number(a.minimum_balance
 const acctUsable = a => acctBalance(a.id) - (acctMin(a) || 0);
 
 /* ---------- render ---------- */
-function renderAll() { renderWeeklySummary(); renderSubscriptions(); renderHome(); renderTotal(); renderGoals(); renderChristmas(); renderIncome(); renderActivity(); renderFx(); renderTemplates(); renderBalanceHistory(); renderGoalOrder(); renderWatchlist(); renderAccountArrange(); }
+function renderAll() { renderWeeklySummary(); renderSubscriptions(); renderHome(); renderTotal(); renderGoals(); renderIncome(); renderActivity(); renderFx(); renderTemplates(); renderBalanceHistory(); renderGoalOrder(); renderWatchlist(); renderAccountArrange(); }
 let summaryWeekOffset = 0;
 function renderWeeklySummary() {
   const start=new Date(savingsWeek(today())+'T00:00:00Z');start.setUTCDate(start.getUTCDate()+summaryWeekOffset*7);
@@ -848,27 +824,8 @@ function buildGoalCard(g, el, usdTotal) {
   d.onclick = e => { if (e.target.closest('button, a')) return; if (editMode()) openGoalSheet(g); else d.classList.toggle('open'); };
   el.appendChild(d);
 }
-const isXmas=g=>goalCats(g).includes('Christmas');
-function renderChristmas(){
-  const el=$('xmasList'); if(!el) return;
-  el.innerHTML='';
-  const usdAvail=state.accounts.filter(a=>acctCur(a)==='USD').reduce((x,a)=>x+acctUsable(a),0);
-  const usdTotal=usdAvail+state.goals.reduce((x,gg)=>x+goalSaved(gg.id),0);
-  const all=orderedGoals().filter(isXmas);
-  const SECTIONS=['Family','My list'];
-  const other=all.filter(g=>!SECTIONS.some(sec=>goalCats(g).includes(sec)));
-  const groups=SECTIONS.map(sec=>({name:sec,list:all.filter(g=>goalCats(g).includes(sec))}));
-  if(other.length) groups.push({name:'Other',list:other,none:true});
-  for(const grp of groups){
-    const head=document.createElement('div'); head.className='section-head'; head.style.marginTop='18px';
-    head.innerHTML='<h2></h2><button type="button">+ Add</button>';
-    head.querySelector('h2').textContent=(grp.name==='Family'?'👨\u200d👩\u200d👧 ':grp.name==='My list'?'📝 ':'')+grp.name;
-    head.querySelector('button').onclick=()=>openGoalSheet(null,['Christmas',...(grp.none?[]:[grp.name])]);
-    el.appendChild(head);
-    if(!grp.list.length){const e=document.createElement('div');e.className='empty';e.textContent='Nothing here yet.';el.appendChild(e);}
-    for(const g of grp.list) buildGoalCard(g,el,usdTotal);
-  }
-}
+// Old holiday gift reminders (family gifts with no price) stay saved but are not listed.
+const isOldGift=g=>{const c=g.categories||[];return c.includes('Christmas')&&c.includes('Family')&&!(Number(g.target)>0);};
 function renderGoals() {
   const currentWeek=savingsWeek(today()), weekMs=7*86400000;
   const weeks=new Set(state.txs.filter(t=>t.kind==='saving'&&Number(t.amount)>0&&t.occurred_on<=today()).map(t=>savingsWeek(t.occurred_on)));
@@ -881,7 +838,7 @@ function renderGoals() {
   el.innerHTML = state.goals.length ? '' : '<div class="empty">No goals yet. Make one for something you\'re saving toward - like a new phone or a projector.</div>';
   const usdAvail = state.accounts.filter(a => acctCur(a) === 'USD').reduce((x, a) => x + acctUsable(a), 0);
   const usdTotal = usdAvail + state.goals.reduce((x, gg) => x + goalSaved(gg.id), 0);
-  const allCats = [...new Set(state.goals.filter(g=>!isXmas(g)).flatMap(g => goalCats(g)))].sort((a, b) => a.localeCompare(b));
+  const allCats = [...new Set(state.goals.filter(g=>!isOldGift(g)).flatMap(g => goalCats(g)))].sort((a, b) => a.localeCompare(b));
   goalCatFilter = goalCatFilter.filter(c => allCats.includes(c));
   const fEl = $('goalFilter');
   fEl.innerHTML = '';
@@ -905,7 +862,7 @@ function renderGoals() {
     }
   }
   const showMode=goalShowMode();const showSel=$('goalShow');if(showSel)showSel.value=showMode;
-  const shown = (goalCatFilter.length ? orderedGoals().filter(g => goalCats(g).some(c => goalCatFilter.includes(c))) : orderedGoals()).filter(g=>!isXmas(g)).filter(g=>showMode==='all'||(showMode==='checked')===goalChecked(g));
+  const shown = (goalCatFilter.length ? orderedGoals().filter(g => goalCats(g).some(c => goalCatFilter.includes(c))) : orderedGoals()).filter(g=>!isOldGift(g)).filter(g=>showMode==='all'||(showMode==='checked')===goalChecked(g));
   if (state.goals.length && !shown.length && showMode!=='all') el.innerHTML = '<div class="empty">'+(showMode==='checked'?'Nothing is checked off yet.':'Every goal is checked off.')+' Change the Show menu to see the rest.</div>'; else if (state.goals.length && !shown.length) el.innerHTML = '<div class="empty">No goals in ' + goalCatFilter.map(esc).join(', ') + ' yet. Edit a goal to add it, or pick another category.</div>';
   const gby=goalGroupMode();const gsel=$('goalGroupBy');if(gsel)gsel.value=gby;
   const gKey=g=>gby==='category'?(goalCats(g)[0]||'No category'):gby==='importance'?(g.importance==null?'Not rated':'Importance '+Number(g.importance)):gby==='status'?((g.status&&STATUS_LABELS[g.status])||'No status'):gby==='due'?(g.due_date?new Date(g.due_date+'T12:00:00').toLocaleDateString(undefined,{month:'long',year:'numeric'}):'No due date'):'';
@@ -1043,7 +1000,7 @@ function openTxEdit(t){
 /* ---------- tabs ---------- */
 document.querySelectorAll('nav.tabs button[data-tab]').forEach(b => b.onclick = () => {
   document.querySelectorAll('nav.tabs button[data-tab]').forEach(x => x.classList.toggle('active', x === b));
-  ['home', 'total', 'goals', 'xmas', 'income', 'activity'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== b.dataset.tab));
+  ['home', 'total', 'goals', 'income', 'activity'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== b.dataset.tab));
 });
 document.querySelectorAll('#filterChips button').forEach(b => b.onclick = () => {
   document.querySelectorAll('#filterChips button').forEach(x => x.classList.toggle('sel', x === b));
@@ -1758,7 +1715,6 @@ $('spendMonth').onchange = renderSpendingChart;
 $('spendCurrency').onchange = renderSpendingChart;
 $('txSearch').oninput=renderActivity;
 $('addGoalBtn').onclick = () => openGoalSheet();
-$('addXmasBtn').onclick = () => openGoalSheet(null, ['Christmas']);
 
 init();
 </script>
